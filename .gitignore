@@ -1,0 +1,8 @@
+App/Info.plist
+*.xcodeproj/
+.build/
+build/
+phone*.log
+shots/
+Payload/
+*.ipa

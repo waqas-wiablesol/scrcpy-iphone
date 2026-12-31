@@ -1,0 +1,73 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test the core against pretend phones
+        run: |
+          python3 tools/fake_phone.py 5601 > phone1.log 2>&1 &
+          python3 tools/fake_phone.py 5602 --no-direct > phone2.log 2>&1 &
+          python3 tools/fake_phone.py 5603 --sdk 29 > phone3.log 2>&1 &
+          sleep 2
+          FAKE_PHONES=5601,5602,5603 swift test --package-path ScrcpyCore
+
+      - name: Make the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build for iPhone
+        run: |
+          xcodebuild -project ScrcpyController.xcodeproj -scheme ScrcpyController \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/ScrcpyController.app Payload/
+          zip -qry Scrcpy-iPhone.ipa Payload
+          ls -la Scrcpy-iPhone.ipa Payload/ScrcpyController.app
+
+      # Unsigned: a sideloading tool signs it with the user's own Apple ID.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Scrcpy-iPhone
+          path: Scrcpy-iPhone.ipa
+
+      - name: Run it in the iPhone simulator
+        run: |
+          python3 tools/fake_phone.py 5604 --ask > phone4.log 2>&1 &
+          xcodebuild -project ScrcpyController.xcodeproj -scheme ScrcpyController \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build -quiet
+          APP=build/Build/Products/Debug-iphonesimulator/ScrcpyController.app
+          ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print([d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"].startswith("iPhone")][-1])')
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" "$APP"
+          mkdir -p shots
+          xcrun simctl launch "$ID" com.gj.scrcpycontroller
+          sleep 6; xcrun simctl io "$ID" screenshot shots/1-home.png
+          xcrun simctl launch --terminate-running-process "$ID" com.gj.scrcpycontroller -connect 127.0.0.1:5604 -showMeter YES
+          sleep 12; xcrun simctl io "$ID" screenshot shots/2-stream.png
+          sleep 1; xcrun simctl io "$ID" screenshot shots/3-stream.png
+          grep -q "KEY AND SIGNATURE CORRECT" phone4.log
+          grep -q "scrcpy socket: control" phone4.log
+
+      - name: Pretend phone logs
+        if: always()
+        run: tail -n 40 phone*.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots

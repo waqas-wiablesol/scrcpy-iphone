@@ -1,0 +1,47 @@
+# XcodeGen makes ScrcpyController.xcodeproj from this file.
+name: ScrcpyController
+options:
+  deploymentTarget:
+    iOS: "15.0"
+packages:
+  ScrcpyCore:
+    path: ScrcpyCore
+targets:
+  ScrcpyController:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/Sources
+      - path: App/Assets.xcassets
+      - path: App/Resources
+        buildPhase: resources
+    dependencies:
+      - package: ScrcpyCore
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Scrcpy
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIStatusBarStyle: UIStatusBarStyleDefault
+        CADisableMinimumFrameDurationOnPhone: true
+        NSLocalNetworkUsageDescription: Needed to reach the Android phone you want to control on your Wi-Fi.
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gj.scrcpycontroller
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+schemes:
+  ScrcpyController:
+    build:
+      targets:
+        ScrcpyController: all

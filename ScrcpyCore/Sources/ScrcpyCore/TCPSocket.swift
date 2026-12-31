@@ -169,7 +169,7 @@ public final class TCPSocket {
         #if canImport(Darwin)
         let flags: Int32 = 0
         #else
-        let flags = Int32(MSG_NOSIGNAL.rawValue)
+        let flags = Int32(MSG_NOSIGNAL)
         #endif
         try data.withUnsafeBytes { raw in
             var sent = 0

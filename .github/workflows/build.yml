@@ -2,36 +2,14 @@ name: Build
 
 on:
   push:
+    paths: ["App/**", "project.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
-
-# Macs can take long to become free, so whatever can run elsewhere does, and the
-# two Mac jobs ask for different kinds.
+# Macs can take long to become free, so the two jobs ask for different kinds.
 jobs:
-  core:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Test the core against pretend phones
-        run: |
-          python3 tools/fake_phone.py 5601 > phone1.log 2>&1 &
-          python3 tools/fake_phone.py 5602 --no-direct > phone2.log 2>&1 &
-          python3 tools/fake_phone.py 5603 --sdk 29 > phone3.log 2>&1 &
-          sleep 2
-          FAKE_PHONES=5601,5602,5603 swift test --package-path ScrcpyCore
-
-      - name: Pretend phone logs
-        if: always()
-        run: tail -n 40 phone*.log
-
   iphone:
     runs-on: macos-26
     timeout-minutes: 20

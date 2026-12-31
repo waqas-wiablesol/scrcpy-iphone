@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    paths: ["App/**", "project.yml"]
+    paths: ["App/**", "ScrcpyCore/Sources/**", "project.yml"]
   workflow_dispatch:
 
 permissions:
@@ -12,7 +12,7 @@ permissions:
 jobs:
   iphone:
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -26,6 +26,7 @@ jobs:
           xcodebuild -project ScrcpyController.xcodeproj -scheme ScrcpyController \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          rm -rf Payload Scrcpy-iPhone.ipa
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/ScrcpyController.app Payload/
           zip -qry Scrcpy-iPhone.ipa Payload
@@ -35,6 +36,111 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Scrcpy-iPhone
+          path: Scrcpy-iPhone.ipa
+
+      # A commit with [hold] in its message keeps this Mac for up to three more
+      # builds, 15 minutes of waiting each, so that fixes skip the queue. Push
+      # those fixes with [skip ci], or they start a build of their own as well.
+      - name: Wait for fix 1
+        id: next1
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[hold]') }}
+        run: |
+          for _ in $(seq 90); do
+            git fetch -q --depth 1 origin "$GITHUB_REF_NAME"
+            if [ "$(git rev-parse FETCH_HEAD)" != "$(git rev-parse HEAD)" ]; then
+              git reset -q --hard FETCH_HEAD
+              xcodegen generate
+              echo "found=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 10
+          done
+
+      - name: Build fix 1
+        id: fix1
+        if: ${{ !cancelled() && steps.next1.outputs.found == 'true' }}
+        run: |
+          xcodebuild -project ScrcpyController.xcodeproj -scheme ScrcpyController \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          rm -rf Payload Scrcpy-iPhone.ipa
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/ScrcpyController.app Payload/
+          zip -qry Scrcpy-iPhone.ipa Payload
+          ls -la Scrcpy-iPhone.ipa Payload/ScrcpyController.app
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.fix1.outcome == 'success' }}
+        with:
+          name: Scrcpy-iPhone-fix1
+          path: Scrcpy-iPhone.ipa
+
+      - name: Wait for fix 2
+        id: next2
+        if: ${{ !cancelled() && steps.next1.outputs.found == 'true' }}
+        run: |
+          for _ in $(seq 90); do
+            git fetch -q --depth 1 origin "$GITHUB_REF_NAME"
+            if [ "$(git rev-parse FETCH_HEAD)" != "$(git rev-parse HEAD)" ]; then
+              git reset -q --hard FETCH_HEAD
+              xcodegen generate
+              echo "found=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 10
+          done
+
+      - name: Build fix 2
+        id: fix2
+        if: ${{ !cancelled() && steps.next2.outputs.found == 'true' }}
+        run: |
+          xcodebuild -project ScrcpyController.xcodeproj -scheme ScrcpyController \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          rm -rf Payload Scrcpy-iPhone.ipa
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/ScrcpyController.app Payload/
+          zip -qry Scrcpy-iPhone.ipa Payload
+          ls -la Scrcpy-iPhone.ipa Payload/ScrcpyController.app
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.fix2.outcome == 'success' }}
+        with:
+          name: Scrcpy-iPhone-fix2
+          path: Scrcpy-iPhone.ipa
+
+      - name: Wait for fix 3
+        id: next3
+        if: ${{ !cancelled() && steps.next2.outputs.found == 'true' }}
+        run: |
+          for _ in $(seq 90); do
+            git fetch -q --depth 1 origin "$GITHUB_REF_NAME"
+            if [ "$(git rev-parse FETCH_HEAD)" != "$(git rev-parse HEAD)" ]; then
+              git reset -q --hard FETCH_HEAD
+              xcodegen generate
+              echo "found=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 10
+          done
+
+      - name: Build fix 3
+        id: fix3
+        if: ${{ !cancelled() && steps.next3.outputs.found == 'true' }}
+        run: |
+          xcodebuild -project ScrcpyController.xcodeproj -scheme ScrcpyController \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          rm -rf Payload Scrcpy-iPhone.ipa
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/ScrcpyController.app Payload/
+          zip -qry Scrcpy-iPhone.ipa Payload
+          ls -la Scrcpy-iPhone.ipa Payload/ScrcpyController.app
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.fix3.outcome == 'success' }}
+        with:
+          name: Scrcpy-iPhone-fix3
           path: Scrcpy-iPhone.ipa
 
   simulator:

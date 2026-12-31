@@ -299,8 +299,9 @@ public final class AdbStream: ServerStream {
         }
     }
 
-    /// Up to `limit` bytes, or nil at the end of the stream.
-    public func read(_ limit: Int, until deadline: Date = .distantFuture) throws -> [UInt8]? {
+    /// Up to `limit` bytes, or nil at the end of the stream. Waits for as long
+    /// as it takes without a deadline.
+    public func read(_ limit: Int, until deadline: Date? = nil) throws -> [UInt8]? {
         state.lock()
         while chunks.isEmpty {
             if ended {
@@ -308,6 +309,10 @@ public final class AdbStream: ServerStream {
                 state.unlock()
                 if let error = error { throw error }
                 return nil
+            }
+            guard let deadline = deadline else {
+                state.wait()
+                continue
             }
             if !state.wait(until: deadline) {
                 state.unlock()
